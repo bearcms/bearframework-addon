@@ -16,7 +16,7 @@ $allowFilesUpload = (string)$component->allowFilesUpload === 'true';
 
 $form->onSubmit = function ($values) use ($component, $app, $context, $allowFilesUpload) {
 
-    if (!$app->rateLimiter->logIP('bearcms-comments-form', ['4/m', '40/h'])) {
+    if (!$app->rateLimiter->attemptByIP('bearcms-comments-form', ['4/m', '40/h'])) {
         $this->throwError(__('bearcms.comments.tooMany'));
     }
 
