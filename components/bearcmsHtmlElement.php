@@ -56,8 +56,12 @@ if ($code !== '') {
     } else if ($renderMode === 'sandbox') {
         if ($isFullHtmlOutputType) {
             $htmlSandboxURL = Config::getVariable('htmlSandboxUrl');
-            if ($htmlSandboxURL !== null && is_callable($htmlSandboxURL)) {
-                $htmlSandboxURL = (string) call_user_func($htmlSandboxURL);
+            if ($htmlSandboxURL !== null) {
+                if (is_callable($htmlSandboxURL)) {
+                    $htmlSandboxURL = (string) call_user_func($htmlSandboxURL);
+                } elseif (!is_string($htmlSandboxURL)) {
+                    $htmlSandboxURL = '';
+                }
             } else {
                 $htmlSandboxURL = '';
             }
