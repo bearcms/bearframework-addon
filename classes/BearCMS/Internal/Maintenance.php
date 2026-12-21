@@ -22,7 +22,8 @@ class Maintenance
 {
 
     /**
-     * Used by addons
+     * DEPRECATED. Will be removed in future versions.
+     * Used by addons.
      */
     static $fixUploadsSizeCallbacks = [];
 
@@ -35,111 +36,90 @@ class Maintenance
     {
 
         $app = App::get();
-        $bearCMS = $app->bearCMS;
+        //$bearCMS = $app->bearCMS;
 
-        $files = [];
+        //$files = [];
 
-        $elementsContainersToCheck = [];
+        // $elementsContainersToCheck = [];
 
-        // Pages
+        // // Pages
 
-        $pages = $bearCMS->data->pages->getList();
-        foreach ($pages as $page) {
-            $elementsContainersToCheck[] = 'bearcms-page-' . $page->id;
-            $pageImage = (string)$page->image;
-            if (strlen($pageImage) > 0) {
-                $files[] = str_replace('appdata://', '', $pageImage);
-            }
-        }
-        if (array_search('bearcms-page-home', $elementsContainersToCheck) === false) {
-            $elementsContainersToCheck[] = 'bearcms-page-home';
-        }
+        // $pages = $bearCMS->data->pages->getList();
+        // foreach ($pages as $page) {
+        //     $elementsContainersToCheck[] = 'bearcms-page-' . $page->id;
+        //     $pageImage = (string)$page->image;
+        //     if (strlen($pageImage) > 0) {
+        //         $files[] = str_replace('appdata://', '', $pageImage);
+        //     }
+        // }
+        // if (array_search('bearcms-page-home', $elementsContainersToCheck) === false) {
+        //     $elementsContainersToCheck[] = 'bearcms-page-home';
+        // }
 
-        // Blog posts
+        // // Blog posts
 
-        $blogPosts = $bearCMS->data->blogPosts->getList();
-        foreach ($blogPosts as $blogPost) {
-            $elementsContainersToCheck[] = 'bearcms-blogpost-' . $blogPost->id;
-            $blogPostImage = (string)$blogPost->image;
-            if (strlen($blogPostImage) > 0) {
-                $files[] = str_replace('appdata://', '', $blogPostImage);
-            }
-        }
-        if (array_search('bearcms-page-home', $elementsContainersToCheck) === false) {
-            $elementsContainersToCheck[] = 'bearcms-page-home';
-        }
+        // $blogPosts = $bearCMS->data->blogPosts->getList();
+        // foreach ($blogPosts as $blogPost) {
+        //     $elementsContainersToCheck[] = 'bearcms-blogpost-' . $blogPost->id;
+        //     $blogPostImage = (string)$blogPost->image;
+        //     if (strlen($blogPostImage) > 0) {
+        //         $files[] = str_replace('appdata://', '', $blogPostImage);
+        //     }
+        // }
+        // if (array_search('bearcms-page-home', $elementsContainersToCheck) === false) {
+        //     $elementsContainersToCheck[] = 'bearcms-page-home';
+        // }
 
-        // Custom files
+        // // Custom files
 
-        $customFiles = $app->data->getList()->filterBy('key', 'bearcms/files/custom/', 'startWith');
-        foreach ($customFiles as $customFile) {
-            $files[] = $customFile->key;
-        }
+        // $customFiles = $app->data->getList()->filterBy('key', 'bearcms/files/custom/', 'startWith');
+        // foreach ($customFiles as $customFile) {
+        //     $files[] = $customFile->key;
+        // }
 
-        // Elements
+        // // Elements
 
-        foreach ($elementsContainersToCheck as $elementsContainerID) {
-            $files = array_merge($files, ElementsDataHelper::getContainerUploadsSizeItems($elementsContainerID));
-        }
+        // foreach ($elementsContainersToCheck as $elementsContainerID) {
+        //     $files = array_merge($files, ElementsDataHelper::getContainerUploadsSizeItems($elementsContainerID));
+        // }
 
         // Items from addons
 
-        foreach (self::$fixUploadsSizeCallbacks as $callback) {
-            $files = array_merge($files, call_user_func($callback));
-        }
+        // foreach (self::$fixUploadsSizeCallbacks as $callback) {
+        //     $files = array_merge($files, call_user_func($callback));
+        // }
 
         $currentItems = UploadsSize::getData();
 
-        $foundItems = [];
-        foreach ($files as $key) {
-            $foundItems[$key] = filesize('appdata://' . $key);
-        }
-
         $itemsToKeep = [];
-        $itemsToAdd = [];
         $itemsToDelete = [];
         $itemsToUpdate = [];
 
-        foreach ($foundItems as $key => $size) {
-            if (isset($currentItems[$key])) {
-                if ($currentItems[$key] !== $size) {
-                    $itemsToUpdate[$key] = $size;
+        foreach ($currentItems as $key => $size) {
+            if ($app->data->exists($key)) {
+                $realSize = filesize('appdata://' . $key);
+                if ($size !== $realSize) {
+                    $itemsToUpdate[$key] = $realSize;
                 } else {
                     $itemsToKeep[$key] = $size;
                 }
             } else {
-                $itemsToAdd[$key] = $size;
-            }
-        }
-
-        foreach ($currentItems as $key => $size) {
-            if (!isset($foundItems[$key])) {
-                $itemsToDelete[$key] = [$size, $app->data->exists($key) ? 'exists' : 'missing'];
+                $itemsToDelete[] = $key;
             }
         }
 
         $result = [
-            'mode' => ($preview ? 'Preview mode' : 'Fix mode'),
+            'mode' => ($preview ? 'preview' : 'fix'),
             'keep' => $itemsToKeep,
-            'add' => $itemsToAdd,
             'delete' => $itemsToDelete,
             'update' => $itemsToUpdate
         ];
 
         if (!$preview) {
-            foreach ($itemsToAdd as $key => $size) {
-                UploadsSize::add($key, $size);
-            }
-
             foreach ($itemsToUpdate as $key => $size) {
                 UploadsSize::add($key, $size);
             }
-
-            $recycleBinPrefix = '.recyclebin/bearcms/maintenance-' . str_replace('.', '-', microtime(true)) . '/';
-            foreach ($itemsToDelete as $key => $deleteData) {
-                if ($app->data->exists($key)) {
-                    $app->data->rename($key, $recycleBinPrefix . $key);
-                }
+            foreach ($itemsToDelete as $key) {
                 UploadsSize::remove($key);
             }
         }
